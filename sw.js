@@ -1,6 +1,6 @@
 // Service worker: deixa o app abrir offline.
 // Ao publicar uma versão nova do app, troque o número em CACHE.
-const CACHE = 'nossa-casa-v3';
+const CACHE = 'nossa-casa-v4';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

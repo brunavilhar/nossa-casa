@@ -74,6 +74,8 @@ nav button.on{color:var(--pri)}
 .fld span{display:block;font-size:13px;color:var(--mut);margin-bottom:4px;font-weight:600}
 input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;outline:0}
 input:focus,select:focus,textarea:focus{border-color:var(--pri)}
+input[type=date],input[type=time]{display:block;min-width:0;max-width:100%;min-height:46px;-webkit-appearance:none;appearance:none;text-align:left}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left}
 .row{display:flex;gap:10px;margin-top:6px}.row .btn{flex:1}
 .quick{display:flex;gap:8px;margin-bottom:12px}
 .quick input{flex:1}.quick select{width:auto;max-width:42%}
@@ -182,7 +184,7 @@ let formCtx=null;
 function openForm({title,fields,values={},onSave,onDelete,onChange,saveLabel='Salvar',hint=''}){
   formCtx={fields,onSave,onDelete};
   showModal(`<form id="f" data-form="generic"><h3>${esc(title)}</h3>${hint?`<div class="hint">${hint}</div>`:''}${fields.map(f=>fieldHtml(f,values[f.k])).join('')}<div class="row">${onDelete?'<button type="button" class="btn danger" data-act="formdel">Excluir</button>':''}<button class="btn primary">${esc(saveLabel)}</button></div></form>`);
-  if(onChange){const form=$('#f');form.addEventListener('change',e=>onChange(e.target.name,form))}
+  if(onChange){const form=$('#f');['change','input'].forEach(ev=>form.addEventListener(ev,e=>onChange(e.target.name,form)))}
 }
 function collect(form,fields){
   const o={};
@@ -247,11 +249,12 @@ function viewFin(){
   <div class="card"><div class="grid3"><div class="stat"><span class="small mut">Receitas</span><b class="green">${brl(S.i)}</b></div><div class="stat"><span class="small mut">Despesas</span><b class="red">${brl(S.o)}</b></div><div class="stat"><span class="small mut">Saldo</span><b class="${S.s<0?'red':'green'}">${brl(S.s)}</b></div></div></div>
   <div class="seg">${[['lanc','Lançamentos'],['bills','Contas'],['orc','Orçamento'],['an','Análise']].map(([k,l])=>`<button class="${ui.fin===k?'on':''}" data-act="sub" data-group="fin" data-val="${k}">${l}</button>`).join('')}</div>`;
   if(ui.fin==='lanc'){
+    h+=futureInst();
     const txs=txOfMonth(ym).sort((a,b)=>b.date.localeCompare(a.date)||b.updatedAt-a.updatedAt);
     if(!txs.length)h+=`<div class="card">${emptyBox('🧾','Nenhum lançamento neste mês.<br>Toque em + para adicionar.')}</div>`;
     else{let last='';h+='<div>';txs.forEach(t=>{
       if(t.date!==last){last=t.date;h+=`<div class="dayh">${fmtDate(t.date)}</div>`}
-      h+=`<div class="card" style="padding:4px 14px;margin-bottom:8px"><div class="item tap" data-act="txEdit" data-id="${t.id}"><div class="ic">${catIcon(t.cat,t.type)}</div><div class="tx"><b>${esc(t.desc)}</b><span class="small mut">${esc(t.cat)} · ${esc(whoName(t.who))}${cardName(t.card)?' · 💳 '+esc(cardName(t.card)):''}</span></div><div class="amt ${t.type==='in'?'green':'red'}">${t.type==='in'?'+':'−'} ${brl(t.amount)}</div></div></div>`});h+='</div>'}
+      h+=`<div class="card" style="padding:4px 14px;margin-bottom:8px"><div class="item tap" data-act="txEdit" data-id="${t.id}"><div class="ic">${catIcon(t.cat,t.type)}</div><div class="tx"><b>${esc(t.desc)}${instBadge(t)}</b><span class="small mut">${esc(t.cat)} · ${esc(whoName(t.who))}${cardName(t.card)?' · 💳 '+esc(cardName(t.card)):''}</span></div><div class="amt ${t.type==='in'?'green':'red'}">${t.type==='in'?'+':'−'} ${brl(t.amount)}</div></div></div>`});h+='</div>'}
   }
   if(ui.fin==='bills'){
     const bills=list('bills').sort((a,b)=>a.day-b.day);
@@ -340,7 +343,7 @@ function cardDetail(id,ym){
   <div class="card"><div class="item" style="border:0;padding:0"><div class="ic">💳</div><div class="tx"><b style="font-size:18px">${esc(c.name)}</b><span class="small mut">${dueInfo(c)}</span></div><button class="btn sm" data-act="cardEdit" data-id="${id}">Editar</button></div>
   <div class="big" style="margin-top:8px">${brl(tot)}</div><div class="small mut">fatura de ${monthLabel(ym)}${c.limit>0?' · limite '+brl(c.limit):''}</div></div>
   ${cats.length?`<div class="card"><h2>Por tipo de gasto</h2>${cats.map(([k,v])=>`<div style="margin-bottom:10px"><div class="item" style="padding:0 0 4px;border:0"><span>${catIcon(k)} ${esc(k)}</span><span style="flex:1"></span><b>${brl(v)}</b></div><div class="bar"><i style="width:${Math.round(v/mx*100)}%"></i></div></div>`).join('')}</div>`:''}
-  <div class="card"><h2>Compras <a data-act="cardTx" data-id="${id}">+ nova compra</a></h2>${tx.length?tx.map(t=>`<div class="item tap" data-act="txEdit" data-id="${t.id}"><div class="ic">${catIcon(t.cat)}</div><div class="tx"><b>${esc(t.desc)}</b><span class="small mut">${fmtDate(t.date)} · ${esc(t.cat)} · ${esc(whoName(t.who))}</span></div><div class="amt red">${brl(t.amount)}</div></div>`).join(''):emptyBox('🧾','Nenhuma compra nesta fatura.')}</div>`;
+  <div class="card"><h2>Compras <a data-act="cardTx" data-id="${id}">+ nova compra</a></h2>${tx.length?tx.map(t=>`<div class="item tap" data-act="txEdit" data-id="${t.id}"><div class="ic">${catIcon(t.cat)}</div><div class="tx"><b>${esc(t.desc)}${instBadge(t)}</b><span class="small mut">${fmtDate(t.date)} · ${esc(t.cat)} · ${esc(whoName(t.who))}</span></div><div class="amt red">${brl(t.amount)}</div></div>`).join(''):emptyBox('🧾','Nenhuma compra nesta fatura.')}</div>`;
 }
 function cardForm(id){
   const c=id?DB.cards[id]:null;
@@ -437,12 +440,64 @@ function render(){
 function txForm(id,preset){
   const t=id?DB.tx[id]:null,type=t?t.type:'out';
   const catOpts=ty=>(ty==='in'?CATS_IN:outCats()).map(c=>[c[0],c[1]+' '+c[0]]);
+  const fields=[{k:'type',label:'Tipo',type:'select',options:[['out','Despesa'],['in','Receita']]},{k:'desc',label:'Descrição',req:true,ph:'Ex.: Mercado do mês'},{k:'amount',label:'Valor (R$)',type:'money',req:true},{k:'cat',label:'Categoria',type:'select',options:catOpts(type)},{k:'date',label:'Data',type:'date',req:true},{k:'who',label:'Quem pagou/recebeu',type:'select',options:whoOptions()},{k:'card',label:'Pago com',type:'select',options:cardOptions()}];
+  if(!t)fields.push({k:'parcelas',label:'Parcelas (1 = à vista)',type:'number',def:1},{k:'modo',label:'O valor informado é…',type:'select',options:[['total','Total da compra'],['parcela','Valor de cada parcela']]});
   openForm({title:t?'Editar lançamento':'Novo lançamento',values:t||Object.assign({type:'out',date:today(),who:CFG.me,cat:'Mercado'},preset||{}),
-    fields:[{k:'type',label:'Tipo',type:'select',options:[['out','Despesa'],['in','Receita']]},{k:'desc',label:'Descrição',req:true,ph:'Ex.: Mercado do mês'},{k:'amount',label:'Valor (R$)',type:'money',req:true},{k:'cat',label:'Categoria',type:'select',options:catOpts(type)},{k:'date',label:'Data',type:'date',req:true},{k:'who',label:'Quem pagou/recebeu',type:'select',options:whoOptions()},{k:'card',label:'Pago com',type:'select',options:cardOptions()}],
-    onChange:(n,f)=>{if(n==='type')toggleCard(f);if(n==='type'){const sel=f.elements.cat;sel.innerHTML=catOpts(f.elements.type.value).map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}},
-    onSave:v=>{if(v.amount<=0){toast('O valor precisa ser maior que zero');return false}if(v.type==='in')v.card='';put('tx',Object.assign({},t||{id:uid()},v))},
-    onDelete:t?()=>del('tx',t.id):null});
+    hint:t&&t.instTotal>1?'Parcela '+t.instNo+' de '+t.instTotal+'. Alterar aqui muda só esta parcela.':'',
+    fields,
+    onChange:(n,f)=>{if(n==='type')toggleCard(f);if(n==='type'){const sel=f.elements.cat;sel.innerHTML=catOpts(f.elements.type.value).map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}toggleInst(f)},
+    onSave:v=>{
+      if(v.amount<=0){toast('O valor precisa ser maior que zero');return false}
+      if(v.type==='in')v.card='';
+      let n=1;
+      if(!t&&v.type==='out'){n=parseInt(v.parcelas)||1;if(n<1||n>60){toast('Parcelas: de 1 a 60');return false}}
+      if(n>1){makeInstallments(v,n);return}
+      const rec=Object.assign({},t||{id:uid()},v);delete rec.parcelas;delete rec.modo;put('tx',rec);
+    },
+    onDelete:t?()=>{
+      if(t.group){
+        const next=list('tx').filter(x=>x.group===t.group&&x.instNo>t.instNo);
+        if(next.length&&confirm('Esta é a parcela '+t.instNo+'/'+t.instTotal+'.\n\nOK = excluir esta e '+(next.length===1?'a 1 parcela seguinte':'as '+next.length+' parcelas seguintes')+'\nCancelar = excluir só esta'))next.forEach(x=>del('tx',x.id));
+      }
+      del('tx',t.id);
+    }:null});
+  if(!t){
+    const f=$('#f'),info=document.createElement('div');info.id='instinfo';info.className='hint';
+    f.elements.modo.closest('label').after(info);toggleInst(f);
+  }
   toggleCard($('#f'));
+}
+function toggleInst(f){
+  if(!f.elements.parcelas)return;
+  const out=f.elements.type.value!=='in',n=parseInt(f.elements.parcelas.value)||1,info=$('#instinfo');
+  f.elements.parcelas.closest('label').style.display=out?'':'none';
+  f.elements.modo.closest('label').style.display=out&&n>1?'':'none';
+  if(!info)return;
+  if(!out||n<2){info.style.display='none';return}
+  info.style.display='';
+  const a=parseNum(f.elements.amount.value),d=f.elements.date.value;
+  if(isNaN(a)||a<=0||!d){info.textContent='Informe o valor e a data para ver o resumo das parcelas.';return}
+  const porParcela=f.elements.modo.value==='parcela',total=porParcela?a*n:a,each=porParcela?a:a/n;
+  info.textContent=n+'x de '+brl(each)+' · total '+brl(total)+' · 1ª parcela em '+fmtDate(d)+' · última em '+monthLabel(addMonths(d.slice(0,7),n-1));
+}
+function putMany(c,items){const now=Date.now();items.forEach(it=>{it.updatedAt=now;DB[c][it.id]=it});save();scheduleSync();render()}
+function makeInstallments(v,n){
+  const cents=Math.round(v.amount*100),porParcela=v.modo==='parcela';
+  const totalC=porParcela?cents*n:cents,base=Math.floor(totalC/n),rem=totalC-base*n;
+  const gid=uid(),items=[];
+  for(let i=0;i<n;i++){
+    const c=porParcela?cents:base+(i<rem?1:0);
+    items.push({id:uid(),type:'out',desc:v.desc,amount:c/100,cat:v.cat,date:addMonthsDate(v.date,i),who:v.who,card:v.card||'',group:gid,instNo:i+1,instTotal:n});
+  }
+  putMany('tx',items);toast(n+' parcelas lançadas ✓');
+}
+const instBadge=t=>t.instTotal>1?` <span class="pill">${t.instNo}/${t.instTotal}</span>`:'';
+function futureInst(){
+  const cur=today().slice(0,7),m={};
+  list('tx').filter(t=>t.instTotal>1&&t.date.slice(0,7)>cur).forEach(t=>{const k=t.date.slice(0,7);m[k]=(m[k]||0)+t.amount});
+  const ks=Object.keys(m).sort();if(!ks.length)return '';
+  const tot=ks.reduce((s,k)=>s+m[k],0);
+  return `<div class="card"><h2>Parcelas dos próximos meses <span style="font-size:14px;text-transform:none;letter-spacing:0">${brl(tot)}</span></h2>${ks.slice(0,6).map(k=>`<div class="item" style="padding:8px 0"><span>${(s=>s.charAt(0).toUpperCase()+s.slice(1))(monthLabel(k))}</span><span style="flex:1"></span><b>${brl(m[k])}</b></div>`).join('')}${ks.length>6?`<div class="small mut" style="padding-top:6px">+ ${ks.length-6} meses depois…</div>`:''}</div>`;
 }
 function billForm(id){
   const b=id?DB.bills[id]:null;
